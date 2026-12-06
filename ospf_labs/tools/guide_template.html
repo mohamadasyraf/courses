@@ -101,7 +101,7 @@
 <nav class="toc">
   <h2>Contents</h2>
   <a href="#start">0. How to use this guide</a>
-  <a href="#setup">1. EVE-NG setup</a>
+  <a href="#setup">1. EVE-NG / GNS3 setup</a>
   <a href="#theory">2. OSPF quick theory</a>
   <a class="sub" href="#lsa">LSA types</a>
   <a class="sub" href="#areas">Area types</a>
@@ -118,7 +118,7 @@
 <header class="cover">
   <h1>OSPF Hands-On Labs</h1>
   <p><b>LSA types 1/2/3/4/5/7 · Stub &amp; Totally Stubby areas · Multi-area &amp; the backbone</b></p>
-  <p>Three EVE-NG labs with IOL routers · base configs · graded tasks · expected outputs · break/fix tickets</p>
+  <p>Three labs for EVE-NG (IOL) or GNS3 (IOU) · base configs · graded tasks · expected outputs · break/fix tickets</p>
   <p class="small">Maps to CCNP ENCOR 350-401 §3.2 (OSPF concepts, area types, multi-area config) and
      ENARSI 300-410 §1.9 (troubleshoot OSPF: network/area/router types, summarisation, cost).</p>
 </header>
@@ -146,7 +146,7 @@ Router <i>n</i> has router-ID and Loopback0 <code>n.n.n.n/32</code> · point-to-
 <code>172.16.x.0/24</code> loopbacks are <b>external</b> (redistributed) · OSPF is enabled per interface with <code>ip ospf 1 area X</code> ·
 Ethernet0/3 is out-of-band management in <code>vrf MGMT</code>, so it never touches OSPF.</div>
 
-<h2 id="setup">1. EVE-NG setup</h2>
+<h2 id="setup">1. EVE-NG / GNS3 setup</h2>
 <h3>1.1 Start EVE-NG</h3>
 <ol class="steps">
   <li>Power on the EVE-NG VM in VMware and wait for the login banner showing <code>192.168.135.128</code>.</li>
@@ -175,7 +175,40 @@ It creates the nodes, wires the links, attaches Ethernet0/3 of every router to a
   <li>Start the nodes, open each console and paste the base config (from the lab section or <code>labX/configs/Rn.cfg</code>).</li>
 </ol>
 
-<h3>1.4 Check management access</h3>
+<h3>1.4 Option C - GNS3 instead of EVE-NG</h3>
+<p>The labs are identical in GNS3: same IOS configs, same interface names, same tasks. Only the builder differs.</p>
+<table>
+  <thead><tr><th>EVE-NG</th><th>GNS3 equivalent</th></tr></thead>
+  <tbody>
+    <tr><td>IOL L3 node</td><td>IOU L3 node from an <b>IOU template</b> (Edit → Preferences → IOS on UNIX → IOU Devices). IOU needs your <code>iourc</code> licence file, set under IOS on UNIX</td></tr>
+    <tr><td>Bridge network (Lab 1 shared LAN)</td><td>Built-in <b>Ethernet switch</b> with R1, R2 and R3 Eth0/1 plugged in. It is still one broadcast segment, so DR/BDR and the Type 2 LSA behave the same</td></tr>
+    <tr><td>Cloud <code>pnet0</code> (management)</td><td>An Ethernet switch <b>MGMT-SW</b> on every router's Eth0/3, uplinked to a <b>Cloud</b> node bound to a host / GNS3 VM interface</td></tr>
+    <tr><td>Point-to-point link</td><td>A direct cable between the two routers</td></tr>
+  </tbody>
+</table>
+<p><b>Automatic build</b> (GNS3 server REST API v2; with the GNS3 VM, IOU nodes run on the VM automatically):</p>
+<pre><code>pip install -r eve/requirements.txt
+export GNS3_URL=http://127.0.0.1:3080          # GNS3 GUI's local server
+export GNS3_USER=admin GNS3_PASS='...'         # only if server authentication is on
+export GNS3_IOU_TEMPLATE='IOU L3'              # optional - the name of your IOU template
+export GNS3_CLOUD_IFACE=eth0                   # optional - interface the MGMT cloud bridges to
+
+python3 gns3/build_lab.py lab1_lsa_types --start
+python3 gns3/build_lab.py lab2_stub_areas --start
+python3 gns3/build_lab.py lab3_multi_area --start</code></pre>
+<p>Each lab becomes a GNS3 project (<code>OSPF-Lab1-LSA-Types</code>, ...). The script leaves an existing project alone unless you pass <code>--recreate</code>.
+Configs are written as each router's <code>startup-config.cfg</code>, so the routers boot with OSPF already configured.</p>
+<p><b>Manual build:</b> drag in the IOU routers and name them R1-Rn, cable them as in the topology (Lab 1: an Ethernet switch for the area-0 LAN),
+start them and paste the configs from <code>labX/configs/</code>.</p>
+<div class="box warn"><b class="t">Management IPs in GNS3</b>
+The configs use <code>192.168.135.0/24</code>, gateway <code>.2</code>. That only works if the Cloud bridges to a network in that range
+(for example, the VMware NAT network the GNS3 VM is on). If your network is different, edit <code>MGMT_GW</code> and the <code>mgmt</code> addresses in
+<code>tools/labdata.py</code>, run <code>python3 tools/render.py</code>, then build. Without a cloud, every task still works from the console.
+<code>verify_lab.py</code> and <code>break_fix.py</code> only use SSH, so they work the same on GNS3 as on EVE-NG.</div>
+<p class="small">No IOU licence? Use IOSv (QEMU) instead. Its interfaces are <code>GigabitEthernet0/0-0/3</code>, so rename
+<code>Ethernet0/x</code> to <code>GigabitEthernet0/x</code> in the configs. Everything else is the same.</p>
+
+<h3>1.5 Check management access</h3>
 <p>All labs put management IPs in <code>192.168.135.0/24</code> (gateway <code>.2</code> - VMware NAT default). If your VMware NAT subnet is different,
 change <code>MGMT_GW</code> and the <code>mgmt</code> addresses in <code>tools/labdata.py</code> and run <code>python3 tools/render.py</code>.</p>
 <pre><code>ssh admin@192.168.135.21          # password: cisco123   (Lab 1 R1)
