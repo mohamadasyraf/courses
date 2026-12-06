@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSPF Lab Guide - LSA Types, Stub Areas, Multi-Area</title>
+<style>
+  :root {
+    --ink: #1d2433; --muted: #5b6475; --line: #dde2ea; --bg: #ffffff; --soft: #f5f7fa;
+    --accent: #1f5fae; --accent-soft: #e8f0fb; --warn: #9a5b00; --warn-soft: #fff4e0;
+    --ok: #1d7a46; --ok-soft: #e7f6ee; --bad: #b3261e; --bad-soft: #fdecea;
+    --code-bg: #0f1726; --code-ink: #e6edf7;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.6 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--ink); background: var(--bg); }
+  .layout { display: grid; grid-template-columns: 260px 1fr; max-width: 1320px; margin: 0 auto; }
+  nav.toc { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 24px 18px;
+            border-right: 1px solid var(--line); background: var(--soft); font-size: 14px; }
+  nav.toc h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  nav.toc a { display: block; color: var(--ink); text-decoration: none; padding: 3px 6px; border-radius: 4px; }
+  nav.toc a:hover { background: var(--accent-soft); color: var(--accent); }
+  nav.toc a.sub { padding-left: 18px; color: var(--muted); }
+  main { padding: 32px 48px 80px; min-width: 0; }
+  header.cover { border-bottom: 3px solid var(--accent); padding-bottom: 20px; margin-bottom: 28px; }
+  header.cover h1 { font-size: 34px; margin: 0 0 6px; line-height: 1.2; }
+  header.cover p { margin: 4px 0; color: var(--muted); }
+  h2 { font-size: 26px; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 20px; margin: 30px 0 8px; color: var(--accent); }
+  h4 { font-size: 16px; margin: 20px 0 6px; }
+  p, li { max-width: 78ch; }
+  code { font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace; font-size: .9em;
+         background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+  pre { background: var(--code-bg); color: var(--code-ink); border-radius: 8px; padding: 14px 16px;
+        overflow-x: auto; font-size: 13px; line-height: 1.45; margin: 10px 0 16px; }
+  pre code { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
+  pre.topo { background: #f9fbff; color: #12305c; border: 1px solid #cfdcf0; font-size: 12.5px; }
+  pre.out { background: #111a12; color: #c9f2cf; }
+  pre.out::before { content: "expected output"; display: block; font: 600 11px/1 sans-serif; letter-spacing: .06em;
+                    text-transform: uppercase; color: #7fbf88; margin-bottom: 8px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; }
+  td.y { background: var(--ok-soft); color: var(--ok); font-weight: 600; text-align: center; }
+  td.n { background: var(--bad-soft); color: var(--bad); font-weight: 600; text-align: center; }
+  .box { border-radius: 8px; padding: 12px 16px; margin: 14px 0; border: 1px solid; }
+  .box.info { background: var(--accent-soft); border-color: #bcd2f0; }
+  .box.warn { background: var(--warn-soft); border-color: #f0d29b; }
+  .box.ok { background: var(--ok-soft); border-color: #b7e2c8; }
+  .box b.t { display: block; margin-bottom: 4px; }
+  .note { color: var(--muted); font-size: 14px; }
+  .small { font-size: 13px; color: var(--muted); }
+  .task { border-left: 4px solid var(--accent); padding: 4px 0 4px 16px; margin: 22px 0; }
+  .task > h4 { margin-top: 0; }
+  .lvl { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+         border-radius: 999px; padding: 1px 9px; margin-left: 6px; vertical-align: middle; }
+  .lvl.basic { background: var(--ok-soft); color: var(--ok); }
+  .lvl.adv { background: var(--accent-soft); color: var(--accent); }
+  .lvl.fix { background: var(--bad-soft); color: var(--bad); }
+  .ticket { border: 1px dashed var(--bad); background: #fffafa; border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
+  .ticket .tid { font-weight: 700; color: var(--bad); }
+  .ticket p { margin: 4px 0; }
+  details { margin: 8px 0; }
+  details > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+  details.cfg { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
+  details.answer { border: 1px solid #f0d29b; background: var(--warn-soft); border-radius: 8px; padding: 8px 14px; }
+  details.answer > summary { color: var(--warn); }
+  .codewrap { position: relative; }
+  button.copy { position: absolute; top: 8px; right: 8px; font-size: 12px; border: 1px solid #44516b;
+                background: #1c2740; color: #dbe5f5; border-radius: 4px; padding: 2px 9px; cursor: pointer; }
+  button.copy:hover { background: #2a3a5e; }
+  ol.steps li { margin-bottom: 6px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    nav.toc { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    main { padding: 20px; }
+    .grid2 { grid-template-columns: 1fr; }
+  }
+  @media print {
+    @page { size: A4; margin: 14mm 12mm; }
+    body { font-size: 11pt; }
+    .layout { display: block; }
+    nav.toc, button.copy { display: none; }
+    main { padding: 0; }
+    h2 { break-before: page; border-top: 0; margin-top: 0; }
+    h2.nobreak { break-before: auto; }
+    pre, table, .task, .ticket, .box { break-inside: avoid; }
+    details.cfg pre { break-inside: auto; column-count: 2; column-gap: 18px; column-rule: 1px solid #33405a; font-size: 7.6pt; }
+    details.cfg { break-inside: avoid; }
+    h3, h4 { break-after: avoid; page-break-after: avoid; }
+    pre { white-space: pre-wrap; word-break: break-word; font-size: 8.5pt; }
+    pre.topo { white-space: pre; font-size: 8pt; }
+    a { color: inherit; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc">
+  <h2>Contents</h2>
+  <a href="#start">0. How to use this guide</a>
+  <a href="#setup">1. EVE-NG setup</a>
+  <a href="#theory">2. OSPF quick theory</a>
+  <a class="sub" href="#lsa">LSA types</a>
+  <a class="sub" href="#areas">Area types</a>
+  <a class="sub" href="#codes">Route codes</a>
+  <a href="#lab1">3. Lab 1 - LSA types</a>
+  <a href="#lab2">4. Lab 2 - Stub areas</a>
+  <a href="#lab3">5. Lab 3 - Multi-area</a>
+  <a href="#test">6. Testing &amp; troubleshooting</a>
+  <a href="#cheat">7. Command cheat sheet</a>
+  <a href="#answers">8. Answer key</a>
+</nav>
+<main>
+
+<header class="cover">
+  <h1>OSPF Hands-On Labs</h1>
+  <p><b>LSA types 1/2/3/4/5/7 · Stub &amp; Totally Stubby areas · Multi-area &amp; the backbone</b></p>
+  <p>Three EVE-NG labs with IOL routers · base configs · graded tasks · expected outputs · break/fix tickets</p>
+  <p class="small">Maps to CCNP ENCOR 350-401 §3.2 (OSPF concepts, area types, multi-area config) and
+     ENARSI 300-410 §1.9 (troubleshoot OSPF: network/area/router types, summarisation, cost).</p>
+</header>
+
+<h2 id="start" class="nobreak">0. How to use this guide</h2>
+<p>Each lab follows the same loop. Do it in this order and you will actually <em>understand</em> OSPF rather than memorise it:</p>
+<ol class="steps">
+  <li><b>Predict.</b> Before you type a <code>show</code> command, write down what you expect to see (which LSAs, which route codes).</li>
+  <li><b>Build &amp; verify.</b> Load the base config, then check each task's expected output.</li>
+  <li><b>Change one thing.</b> Each task changes one setting. Re-run the same <code>show</code> command and explain the difference.</li>
+  <li><b>Break &amp; fix.</b> Inject a fault ticket without reading it, then troubleshoot it using only <code>show</code>/<code>debug</code>.</li>
+  <li><b>Check the answer key</b> (section 8) only after you have a theory.</li>
+</ol>
+<table>
+  <thead><tr><th>Lab</th><th>Focus</th><th>Routers</th><th>Time</th></tr></thead>
+  <tbody>
+    <tr><td><a href="#lab1">Lab 1</a></td><td>See every LSA type (1, 2, 3, 4, 5, 7) live in the LSDB; E1 vs E2; NSSA translation</td><td>5 × IOL</td><td>60-90 min</td></tr>
+    <tr><td><a href="#lab2">Lab 2</a></td><td>Normal → Stub → Totally Stubby (→ Totally NSSA); default-route injection</td><td>5 × IOL</td><td>45-60 min</td></tr>
+    <tr><td><a href="#lab3">Lab 3</a></td><td>Multi-area design, backbone rule, virtual link, inter-area summarisation, cost</td><td>6 × IOL</td><td>60-90 min</td></tr>
+  </tbody>
+</table>
+<div class="box info"><b class="t">Conventions used in all labs</b>
+Router <i>n</i> has router-ID and Loopback0 <code>n.n.n.n/32</code> · point-to-point links are <code>10.0.XY.0/30</code> (X, Y = router numbers, lower router gets <code>.1</code>) ·
+"user LANs" are loopbacks with <code>ip ospf network point-to-point</code> so they appear as a /24 ·
+<code>172.16.x.0/24</code> loopbacks are <b>external</b> (redistributed) · OSPF is enabled per interface with <code>ip ospf 1 area X</code> ·
+Ethernet0/3 is out-of-band management in <code>vrf MGMT</code>, so it never touches OSPF.</div>
+
+<h2 id="setup">1. EVE-NG setup</h2>
+<h3>1.1 Start EVE-NG</h3>
+<ol class="steps">
+  <li>Power on the EVE-NG VM in VMware and wait for the login banner showing <code>192.168.135.128</code>.</li>
+  <li>Browse to <code>http://192.168.135.128</code> and log in (default <code>admin / eve</code> unless you changed it).</li>
+  <li>Check you have an IOL L3 image: <i>Add an object → Node → Cisco IOL</i> should list at least one <code>i86bi_linux_l3-*</code> image.</li>
+</ol>
+
+<h3>1.2 Option A - build automatically (recommended)</h3>
+<p>From the <code>ospf_labs</code> folder on your laptop:</p>
+<pre><code>pip install -r eve/requirements.txt
+export EVE_HOST=192.168.135.128 EVE_USER=admin EVE_PASS='eve'
+# optional - otherwise the first IOL image found is used:
+export EVE_IOL_IMAGE='i86bi_linux_l3-adventerprisek9-ms.SSA.high_iron_20190423.bin'
+
+python3 eve/build_lab.py lab1_lsa_types --start     # creates /OSPF-Labs/OSPF-Lab1-LSA-Types.unl
+python3 eve/build_lab.py lab2_stub_areas --start
+python3 eve/build_lab.py lab3_multi_area --start</code></pre>
+<p>The script is idempotent: if the lab already exists it does nothing (use <code>--recreate</code> to rebuild it from scratch).
+It creates the nodes, wires the links, attaches Ethernet0/3 of every router to a <code>pnet0</code> cloud and loads the base config as the startup-config.</p>
+
+<h3>1.3 Option B - build by hand</h3>
+<ol class="steps">
+  <li>Create a lab, add IOL L3 nodes named exactly as in the node table (1 Ethernet slot = Eth0/0-0/3, 0 serial).</li>
+  <li>Draw the links from the topology diagram. For Lab 1's shared LAN, add a <b>Bridge</b> network and connect R1, R2 and R3 Eth0/1 to it.</li>
+  <li>Add a <b>Cloud0 / pnet0</b> network named MGMT and connect every router's Eth0/3 to it.</li>
+  <li>Start the nodes, open each console and paste the base config (from the lab section or <code>labX/configs/Rn.cfg</code>).</li>
+</ol>
+
+<h3>1.4 Check management access</h3>
+<p>All labs put management IPs in <code>192.168.135.0/24</code> (gateway <code>.2</code> - VMware NAT default). If your VMware NAT subnet is different,
+change <code>MGMT_GW</code> and the <code>mgmt</code> addresses in <code>tools/labdata.py</code> and run <code>python3 tools/render.py</code>.</p>
+<pre><code>ssh admin@192.168.135.21          # password: cisco123   (Lab 1 R1)
+R1# ping vrf MGMT 192.168.135.2    # mgmt gateway reachable?</code></pre>
+<table>
+  <thead><tr><th>Lab</th><th>Mgmt IPs</th></tr></thead>
+  <tbody><tr><td>Lab 1</td><td>R1-R5 = <code>192.168.135.21 - .25</code></td></tr>
+  <tr><td>Lab 2</td><td>R1-R5 = <code>192.168.135.31 - .35</code></td></tr>
+  <tr><td>Lab 3</td><td>R1-R6 = <code>192.168.135.41 - .46</code></td></tr></tbody>
+</table>
+
+<h2 id="theory">2. OSPF quick theory</h2>
+<h3>2.1 Router roles</h3>
+<table>
+  <thead><tr><th>Role</th><th>Definition</th><th>You can spot it with</th></tr></thead>
+  <tbody>
+    <tr><td><b>Internal router</b></td><td>All OSPF interfaces in one area</td><td><code>show ip ospf</code> lists one area</td></tr>
+    <tr><td><b>Backbone router</b></td><td>At least one interface in area 0</td><td>area BACKBONE(0) in <code>show ip ospf</code></td></tr>
+    <tr><td><b>ABR</b></td><td>Interfaces in area 0 <i>and</i> at least one other area. Generates Type 3 and Type 4 LSAs</td><td>"It is an area border router"</td></tr>
+    <tr><td><b>ASBR</b></td><td>Redistributes routes from outside OSPF. Generates Type 5 (or Type 7 in an NSSA)</td><td>"It is an autonomous system boundary router"</td></tr>
+    <tr><td><b>DR / BDR</b></td><td>Elected on broadcast/NBMA segments. The DR generates the Type 2 LSA</td><td><code>show ip ospf neighbor</code> / <code>interface</code></td></tr>
+  </tbody>
+</table>
+
+<h3 id="lsa">2.2 LSA types</h3>
+<table>
+  <thead><tr><th>Type</th><th>Name</th><th>Originated by</th><th>Flooding scope</th><th>What it says</th><th>Show command</th></tr></thead>
+  <tbody>
+    <tr><td><b>1</b></td><td>Router</td><td>Every router</td><td>Its own area</td><td>"These are my links in this area, and their costs" (stub, transit, p2p)</td><td><code>show ip ospf database router</code></td></tr>
+    <tr><td><b>2</b></td><td>Network</td><td>The DR</td><td>Its own area</td><td>"These routers are attached to this multi-access segment". Not created on point-to-point links</td><td><code>show ip ospf database network</code></td></tr>
+    <tr><td><b>3</b></td><td>Summary (Net)</td><td>ABR</td><td>Into one area (regenerated per area)</td><td>Prefixes from <i>other</i> areas → <code>O IA</code> routes. Also used for the default route in stub areas</td><td><code>show ip ospf database summary</code></td></tr>
+    <tr><td><b>4</b></td><td>ASBR Summary</td><td>ABR</td><td>Into one area</td><td>"The ASBR with router-ID x is reachable through me". Needed when the ASBR is in a different area</td><td><code>show ip ospf database asbr-summary</code></td></tr>
+    <tr><td><b>5</b></td><td>AS External</td><td>ASBR</td><td>Whole domain except stub / totally stubby / NSSA areas</td><td>External prefixes → <code>O E1</code> / <code>O E2</code></td><td><code>show ip ospf database external</code></td></tr>
+    <tr><td><b>7</b></td><td>NSSA External</td><td>ASBR inside an NSSA</td><td>The NSSA only. The ABR translates 7 → 5</td><td>External prefixes inside an NSSA → <code>O N1</code> / <code>O N2</code></td><td><code>show ip ospf database nssa-external</code></td></tr>
+  </tbody>
+</table>
+<div class="box info"><b class="t">Memory hook</b>
+1 and 2 draw the <b>map</b> of an area (SPF runs on them). 3 and 4 are <b>signposts</b> the ABR puts up between areas (distance-vector-like).
+5 and 7 are <b>imports</b> from outside OSPF. Type 4 only exists because a Type 5 says "go to ASBR x", and routers in other areas don't have x on their map.</div>
+
+<h3 id="areas">2.3 Area types - which LSAs are allowed in?</h3>
+<table>
+  <thead><tr><th>Area type</th><th>Type 1/2</th><th>Type 3</th><th>Type 4</th><th>Type 5</th><th>Type 7</th><th>Default route</th><th>Config</th></tr></thead>
+  <tbody>
+    <tr><td><b>Normal / backbone</b></td><td class="y">✔</td><td class="y">✔</td><td class="y">✔</td><td class="y">✔</td><td class="n">✘</td><td>Only if <code>default-information originate</code></td><td>-</td></tr>
+    <tr><td><b>Stub</b></td><td class="y">✔</td><td class="y">✔</td><td class="n">✘</td><td class="n">✘</td><td class="n">✘</td><td>Auto: Type 3 <code>O*IA</code> from the ABR</td><td><code>area X stub</code> on <b>every</b> router in the area</td></tr>
+    <tr><td><b>Totally stubby</b> (Cisco)</td><td class="y">✔</td><td class="n">default only</td><td class="n">✘</td><td class="n">✘</td><td class="n">✘</td><td>Auto: Type 3 <code>O*IA</code></td><td>ABR: <code>area X stub no-summary</code>; others: <code>area X stub</code></td></tr>
+    <tr><td><b>NSSA</b></td><td class="y">✔</td><td class="y">✔</td><td class="n">✘</td><td class="n">✘</td><td class="y">✔</td><td>Not automatic. ABR: <code>area X nssa default-information-originate</code> (Type 7 <code>O*N2</code>)</td><td><code>area X nssa</code> on every router</td></tr>
+    <tr><td><b>Totally NSSA</b> (Cisco)</td><td class="y">✔</td><td class="n">default only</td><td class="n">✘</td><td class="n">✘</td><td class="y">✔</td><td>Auto: Type 3 <code>O*IA</code></td><td>ABR: <code>area X nssa no-summary</code>; others: <code>area X nssa</code></td></tr>
+  </tbody>
+</table>
+<div class="box warn"><b class="t">Rules people forget</b>
+<ul>
+  <li>The stub/NSSA flag is carried in every Hello (E and N option bits). If two neighbours disagree, <b>no adjacency</b>.</li>
+  <li><code>no-summary</code> only does something on the <b>ABR</b>. On an internal router it is accepted but ignored.</li>
+  <li>Area 0 can never be stub/NSSA, and a stub area cannot be a virtual-link transit area.</li>
+  <li>Changing an area's type resets the adjacencies in that area.</li>
+</ul></div>
+
+<h3 id="codes">2.4 Route codes in <code>show ip route</code></h3>
+<table>
+  <thead><tr><th>Code</th><th>Meaning</th><th>Comes from</th><th>Metric</th></tr></thead>
+  <tbody>
+    <tr><td><code>O</code></td><td>Intra-area</td><td>Type 1 / 2</td><td>SPF cost</td></tr>
+    <tr><td><code>O IA</code></td><td>Inter-area</td><td>Type 3</td><td>Cost to ABR + cost in Type 3</td></tr>
+    <tr><td><code>O E2</code></td><td>External type 2 (default)</td><td>Type 5</td><td>Seed metric only (default 20), same everywhere</td></tr>
+    <tr><td><code>O E1</code></td><td>External type 1</td><td>Type 5</td><td>Seed metric + internal cost to the ASBR</td></tr>
+    <tr><td><code>O N2 / N1</code></td><td>NSSA external</td><td>Type 7</td><td>Same as E2 / E1</td></tr>
+  </tbody>
+</table>
+<p>Route preference: <code>O</code> &gt; <code>O IA</code> &gt; <code>E1/N1</code> &gt; <code>E2/N2</code>, whatever the metric.
+IOL Ethernet is 10 Mb/s, so with the default reference bandwidth (100 Mb/s) <b>each Ethernet hop costs 10</b> and a loopback costs 1. You'll use this to check metrics.</p>
+
+<!-- ===================================================================== LAB 1 -->
+<h2 id="lab1">3. Lab 1 - OSPF LSA Types 1, 2, 3, 4, 5 and 7</h2>
+<h3>3.1 Lab goal</h3>
+<p>See every LSA type in a real LSDB, explain who creates each one and where it is flooded, compare <code>E1</code> with <code>E2</code>,
+and watch an NSSA ABR translate Type 7 into Type 5.</p>
+<p class="small">Blueprint: ENCOR 3.2.a (link-state concepts, area types) · ENARSI 1.9.c, 1.9.e (area and router types, operations).</p>
+
+<h3>3.2 Topology</h3>
+{{ascii:lab1}}
+{{nodes:lab1}}
+<h3>3.3 IP schema</h3>
+{{ip:lab1}}
+<h3>3.4 Base configs</h3>
+<p>The base config is a <b>fully working</b> lab. In Lab 1 the work is <i>reading</i> the LSDB. Files: <code>{{dir:lab1}}/configs/</code>.</p>
+{{configs:lab1}}
+
+<h3>3.5 Tasks</h3>
+<div class="box info"><b class="t">Predict first</b>Before Task 1, fill in this table on paper: for area 0, area 1 and area 2, how many Type 1, 2, 3, 4, 5 and 7 LSAs will each LSDB hold?
+You check it in Task 8.</div>
+
+<div class="task"><h4>Task 1 - Adjacencies and DR election <span class="lvl basic">basic</span></h4>
+<pre><code>R2# show ip ospf neighbor
+R2# show ip ospf interface Ethernet0/1 | include State|Designated|Backup</code></pre>
+<pre class="out">Neighbor ID     Pri   State           Dead Time   Address         Interface
+1.1.1.1           1   FULL/BDR        00:00:35    10.0.123.1      Ethernet0/1
+3.3.3.3           1   FULL/DR         00:00:33    10.0.123.3      Ethernet0/1</pre>
+<p>The DR/BDR roles depend on boot order (the election is not pre-emptive). If R2 is a DROTHER, R1 and R3 will be FULL with it, but two DROTHERs stay in <b>2WAY</b> - that is normal.
+On the /30 links (<code>ip ospf network point-to-point</code>) you'll see <code>FULL/ -</code>: no DR, so <b>no Type 2</b>.</p></div>
+
+<div class="task"><h4>Task 2 - Type 1 Router LSA <span class="lvl basic">basic</span></h4>
+<pre><code>R2# show ip ospf database router 1.1.1.1
+R1# show ip ospf database router self-originate</code></pre>
+<p>Find the three link types: <b>Stub Network</b> (loopbacks), <b>Transit Network</b> (the shared LAN, pointing at the DR's IP), and
+<b>another Router (point-to-point)</b> (on R1's area-1 LSA for the R4 link). Note that R1 creates <b>two</b> Router LSAs, one per area.</p>
+<pre class="out">  LS Type: Router Links
+  Link State ID: 1.1.1.1
+  Advertising Router: 1.1.1.1
+  Area Border Router
+   Number of Links: 2
+    Link connected to: a Stub Network
+     (Link ID) Network/subnet number: 1.1.1.1
+    Link connected to: a Transit Network
+     (Link ID) Designated Router address: 10.0.123.3</pre>
+</div>
+
+<div class="task"><h4>Task 3 - Type 2 Network LSA and moving the DR <span class="lvl basic">basic</span></h4>
+<pre><code>R2# show ip ospf database network</code></pre>
+<p>One Type 2 for <code>10.0.123.0/24</code>, advertised by the DR and listing all 3 attached routers. Now make R2 the DR:</p>
+<pre><code>R2(config)# interface Ethernet0/1
+R2(config-if)# ip ospf priority 255
+R1# clear ip ospf process     ! answer yes - repeat on R3 (the election is not pre-emptive)
+R3# clear ip ospf process</code></pre>
+<p>Check again: the Type 2's <b>Link State ID</b> is now <code>10.0.123.2</code> and its Advertising Router is <code>2.2.2.2</code>. The old one ages out (or is flushed).</p></div>
+
+<div class="task"><h4>Task 4 - Type 3 Summary LSA <span class="lvl basic">basic</span></h4>
+<pre><code>R2# show ip ospf database summary | include Link State ID|Advertising
+R4# show ip route ospf</code></pre>
+<pre class="out">R2 (area 0):  4.4.4.4, 10.0.14.0, 192.168.4.0   adv by 1.1.1.1  (R1 = ABR for area 1)
+              5.5.5.5, 10.0.35.0, 192.168.5.0   adv by 3.3.3.3  (R3 = ABR for area 2)</pre>
+<p>In R4's table every area-0 and area-2 prefix is <code>O IA</code> via R1. Question: why does R4 see area 2 routes as advertised by <b>1.1.1.1</b> and not 3.3.3.3?</p></div>
+
+<div class="task"><h4>Task 5 - Type 4 ASBR Summary LSA <span class="lvl adv">advanced</span></h4>
+<pre><code>R2# show ip ospf database asbr-summary
+R4# show ip ospf database asbr-summary
+R2# show ip ospf border-routers</code></pre>
+<pre class="out">R2 (area 0):  Link State ID 4.4.4.4   Advertising Router 1.1.1.1
+R4 (area 1):  Link State ID 3.3.3.3   Advertising Router 1.1.1.1</pre>
+<p>Explain: why is there a Type 4 for R4 in area 0, a Type 4 for R3 in area 1, but <b>no</b> Type 4 for R3 inside area 0?</p></div>
+
+<div class="task"><h4>Task 6 - Type 5 External LSA, E1 vs E2 <span class="lvl adv">advanced</span></h4>
+<pre><code>R2# show ip ospf database external
+R2# show ip route ospf | include 172.16
+R4# show ip route ospf | include 172.16</code></pre>
+<pre class="out">R2# show ip route ospf | include 172.16
+O E2     172.16.4.0 [110/20] via 10.0.123.1, Ethernet0/1
+O E2     172.16.5.0 [110/20] via 10.0.123.3, Ethernet0/1
+O E1     172.16.40.0 [110/40] via 10.0.123.1, Ethernet0/1</pre>
+<p><b>E2</b> keeps the seed metric 20 everywhere. <b>E1</b> adds the internal cost to the ASBR: 20 + 10 (R2→R1) + 10 (R1→R4) = 40.
+In the database, the external LSA for <code>172.16.5.0</code> is advertised by <b>3.3.3.3</b>, not R5. Why? Also look at its <b>Forward Address</b> - it is not 0.0.0.0.</p>
+<p>Extra: on R4, change Lo100 to E1 (<code>route-map RM-CONN-TO-OSPF permit 10</code> → <code>set metric-type type-1</code>) and watch R2's metric jump from 20 to 40.</p></div>
+
+<div class="task"><h4>Task 7 - Type 7 NSSA External LSA and the default route <span class="lvl adv">advanced</span></h4>
+<pre><code>R5# show ip ospf database nssa-external
+R3# show ip ospf database nssa-external
+R3# show ip ospf database external 172.16.5.0
+R3# show ip ospf | include translat|NSSA
+R5# show ip route ospf</code></pre>
+<p>R3 holds the <b>Type 7</b> (in area 2) <i>and</i> the <b>Type 5</b> it translated (advertised by 3.3.3.3), and shows <code>O N2 172.16.5.0</code>.
+Now the problem: R5 has <b>no route to 172.16.4.0 or 172.16.40.0</b> - Type 5 LSAs are not allowed into an NSSA and an NSSA gets no automatic default.
+Fix it on the ABR:</p>
+<pre><code>R3(config)# router ospf 1
+R3(config-router)# area 2 nssa default-information-originate</code></pre>
+<pre class="out">R5# show ip route ospf | include 0.0.0.0
+O*N2  0.0.0.0/0 [110/1] via 10.0.35.1, 00:00:05, Ethernet0/0</pre>
+<p><code>R5# ping 172.16.4.1 source 172.16.5.1</code> should now succeed.</p></div>
+
+<div class="task"><h4>Task 8 - Check your prediction <span class="lvl adv">advanced</span></h4>
+<pre><code>R1# show ip ospf database database-summary     ! areas 0 and 1
+R3# show ip ospf database database-summary     ! areas 0 and 2</code></pre>
+<p>Compare with the table you filled in before Task 1. The answer key is in <a href="#answers">section 8</a>.</p></div>
+
+<h3>3.6 Break / fix</h3>
+{{faults:lab1}}
+
+<!-- ===================================================================== LAB 2 -->
+<h2 id="lab2">4. Lab 2 - Stub, Totally Stubby (and Totally NSSA) Areas</h2>
+<h3>4.1 Lab goal</h3>
+<p>Start with two normal areas and convert them one step at a time. Watch exactly which LSAs and routes disappear, and where the default route comes from.</p>
+<p class="small">Blueprint: ENCOR 3.2.a (area types) · ENARSI 1.9.c (area types), 1.9.b (neighbour relationships).</p>
+<h3>4.2 Topology</h3>
+{{ascii:lab2}}
+{{nodes:lab2}}
+<h3>4.3 IP schema</h3>
+{{ip:lab2}}
+<h3>4.4 Base configs</h3>
+<p>The base config has <b>all areas normal</b>. R1 redistributes two external loopbacks. Files: <code>{{dir:lab2}}/configs/</code>.</p>
+{{configs:lab2}}
+
+<h3>4.5 Tasks</h3>
+<div class="task"><h4>Task 1 - Baseline: normal areas <span class="lvl basic">basic</span></h4>
+<pre><code>R3# show ip route ospf
+R3# show ip ospf database database-summary</code></pre>
+<pre class="out">R3# show ip route ospf
+O IA     1.1.1.1 [110/21] via 10.0.23.1, Ethernet0/0
+O IA     2.2.2.2 [110/11] via 10.0.23.1, Ethernet0/0
+O IA     4.4.4.4 [110/31] via 10.0.23.1, Ethernet0/0
+O IA     5.5.5.5 [110/41] via 10.0.23.1, Ethernet0/0
+O IA     10.0.12.0 [110/20] via 10.0.23.1, Ethernet0/0
+O IA     10.0.14.0 [110/30] via 10.0.23.1, Ethernet0/0
+O IA     10.0.45.0 [110/40] via 10.0.23.1, Ethernet0/0
+O E2     172.16.1.0 [110/20] via 10.0.23.1, Ethernet0/0
+O E2     172.16.11.0 [110/20] via 10.0.23.1, Ethernet0/0
+O IA     192.168.5.0 [110/41] via 10.0.23.1, Ethernet0/0</pre>
+<p>Count them: <b>8 × O IA + 2 × O E2</b>, and no default route. R3's LSDB has Type 1, 3, 4 (for ASBR 1.1.1.1) and 5.</p></div>
+
+<div class="task"><h4>Task 2 - Make area 10 a Stub area <span class="lvl basic">basic</span></h4>
+<p>Configure <b>R2 first</b> and run <code>show ip ospf neighbor</code> on R2 before touching R3. What happened to the adjacency? Then configure R3.</p>
+<pre><code>R2(config)# router ospf 1
+R2(config-router)# area 10 stub
+R3(config)# router ospf 1
+R3(config-router)# area 10 stub</code></pre>
+<pre class="out">R3# show ip route ospf
+O*IA  0.0.0.0/0 [110/11] via 10.0.23.1, Ethernet0/0
+O IA     1.1.1.1 [110/21] ...   (all 8 O IA routes still here)
+                                 (both O E2 routes are GONE)</pre>
+<pre><code>R3# show ip ospf database summary 0.0.0.0     ! Type 3 default, adv by 2.2.2.2
+R3# show ip ospf database external            ! empty
+R3# show ip ospf | include stub
+R3# ping 172.16.1.1 source Loopback1          ! still works - via the default</code></pre></div>
+
+<div class="task"><h4>Task 3 - Make area 20 Totally Stubby <span class="lvl basic">basic</span></h4>
+<pre><code>R4(config)# router ospf 1
+R4(config-router)# area 20 stub no-summary
+R5(config)# router ospf 1
+R5(config-router)# area 20 stub</code></pre>
+<pre class="out">R5# show ip route ospf
+Gateway of last resort is 10.0.45.1 to network 0.0.0.0
+O*IA  0.0.0.0/0 [110/11] via 10.0.45.1, Ethernet0/0</pre>
+<p>Just <b>one</b> OSPF route. Check <code>R5# show ip ospf database</code>: Type 1 for R4 and R5, plus a single Type 3 (0.0.0.0). Ping <code>192.168.3.1</code> and <code>172.16.11.1</code> from R5 - both work.
+Compare the LSDB size of R3 (stub) and R5 (totally stubby) with <code>show ip ospf database database-summary</code>.</p></div>
+
+<div class="task"><h4>Task 4 - Tune the default route cost <span class="lvl adv">advanced</span></h4>
+<pre><code>R2(config-router)# area 10 default-cost 50
+R3# show ip route 0.0.0.0</code></pre>
+<p>The metric becomes 60 (10 to R2 + 50). This is how you prefer one ABR over another when an area has two exits.
+<b>Save this state</b> (<code>copy run start</code> on all routers): the fault tickets start from here.</p></div>
+
+<div class="task"><h4>Task 5 - Challenge: R5 needs to redistribute → Totally NSSA <span class="lvl adv">advanced</span></h4>
+<p>A new partner network (<code>172.16.5.0/24</code> on R5 Lo100) must be redistributed into OSPF. A stub area cannot contain an ASBR. Try it first on R5 and see what happens:</p>
+<pre><code>R5(config)# route-map RM-CONN-TO-OSPF permit 10
+R5(config-route-map)# match interface Loopback100
+R5(config)# router ospf 1
+R5(config-router)# redistribute connected subnets route-map RM-CONN-TO-OSPF
+R4# show ip route 172.16.5.0       ! nothing</code></pre>
+<p>Now convert area 20 to <b>Totally NSSA</b>:</p>
+<pre><code>R4(config-router)# no area 20 stub
+R4(config-router)# area 20 nssa no-summary
+R5(config-router)# no area 20 stub
+R5(config-router)# area 20 nssa</code></pre>
+<pre class="out">R5:  O*IA 0.0.0.0/0             (Type 3 default - totally NSSA)
+R4:  O N2 172.16.5.0 [110/20]   (Type 7)
+R1:  O E2 172.16.5.0 [110/20]   (Type 5 translated by 4.4.4.4)
+R3:  - nothing -                (stub area: uses its default)</pre>
+<p class="small">To go back to the Task 4 state afterwards: reverse these commands (<code>no area 20 nssa</code>, <code>area 20 stub [no-summary]</code>) and remove the redistribute line on R5.</p></div>
+
+<h3>4.6 Break / fix</h3>
+{{faults:lab2}}
+
+<!-- ===================================================================== LAB 3 -->
+<h2 id="lab3">5. Lab 3 - Multi-Area OSPF, the Backbone and Virtual Links</h2>
+<h3>5.1 Lab goal</h3>
+<p>Understand why every area must touch area 0, repair a badly designed area with a virtual link, summarise at the ABRs and check how cost is calculated.</p>
+<p class="small">Blueprint: ENCOR 3.2.b (multi-area, summarisation) · ENARSI 1.9.c, 1.9.g, 1.9.h (router types, summarisation, cost).</p>
+<h3>5.2 Topology</h3>
+{{ascii:lab3}}
+{{nodes:lab3}}
+<h3>5.3 IP schema</h3>
+{{ip:lab3}}
+<h3>5.4 Base configs</h3>
+<p>The base config is the <b>broken design</b>: area 3 hangs off area 2 and does not touch area 0. Files: <code>{{dir:lab3}}/configs/</code>.</p>
+{{configs:lab3}}
+
+<h3>5.5 Tasks</h3>
+<div class="task"><h4>Task 1 - Find the problem with area 3 <span class="lvl basic">basic</span></h4>
+<pre><code>R5# show ip ospf neighbor           ! R3 and R6 are both FULL
+R1# show ip route ospf              ! no 6.6.6.6, no 192.168.36.0, no 10.0.56.0
+R6# show ip route ospf              ! empty!
+R5# show ip ospf | include Area|border</code></pre>
+<p>All neighbours are FULL, so this is a <b>design</b> problem, not an adjacency problem. R5 has interfaces in areas 2 and 3 but <b>no area 0</b>, so it is not a real ABR and
+does not pass Type 3 LSAs between area 2 and area 3. (Loop-prevention rule: inter-area traffic must always go through the backbone.)</p></div>
+
+<div class="task"><h4>Task 2 - Repair it with a virtual link <span class="lvl basic">basic</span></h4>
+<p>A virtual link is a tunnel that belongs to <b>area 0</b>, built across a <b>transit area</b> (area 2), between two ABRs identified by <b>router-ID</b>.</p>
+<pre><code>R3(config)# router ospf 1
+R3(config-router)# area 2 virtual-link 5.5.5.5
+R5(config)# router ospf 1
+R5(config-router)# area 2 virtual-link 3.3.3.3</code></pre>
+<pre class="out">R3# show ip ospf virtual-links
+Virtual Link OSPF_VL0 to router 5.5.5.5 is up
+  Run as demand circuit
+  Transit area 2, via interface Ethernet0/1
+  ...
+    Adjacency State FULL (Hello suppressed)
+
+R3# show ip ospf neighbor
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+5.5.5.5           0   FULL/  -           -        10.0.35.2       OSPF_VL0
+5.5.5.5           0   FULL/  -        00:00:36    10.0.35.2       Ethernet0/1</pre>
+<p>Now <code>R5# show ip ospf</code> reports an <b>area border router</b> with area BACKBONE(0) (the VL). R6 learns <code>O IA</code> routes for everything, and R1 sees
+<code>6.6.6.6</code>, <code>10.0.56.0/30</code>, <code>192.168.36.0/24</code> and <code>192.168.37.0/24</code>.</p>
+<pre><code>R6# ping 1.1.1.1 source Loopback1
+R6# traceroute 192.168.16.1 source Loopback1     ! R5 -> R3 -> R1 -> R2 -> R4</code></pre></div>
+
+<div class="task"><h4>Task 3 - Summarise area 1 on R2 <span class="lvl basic">basic</span></h4>
+<pre><code>R1# show ip route ospf | include 192.168.1     ! 4 x /24 before
+R2(config-router)# area 1 range 192.168.16.0 255.255.252.0</code></pre>
+<pre class="out">R1# show ip route ospf | include 192.168.1
+O IA     192.168.16.0/22 [110/21] via 10.0.12.2, Ethernet0/0
+
+R2# show ip route 192.168.16.0 255.255.252.0
+Routing entry for 192.168.16.0/22
+  Known via "ospf 1", distance 110, metric 11, type intra area
+  Routing Descriptor Blocks:
+  * directly connected, via Null0</pre>
+<p>R2 installs a <b>discard route to Null0</b> for the summary. That stops loops if a packet arrives for an unused part of the /22 (try <code>R1# ping 192.168.18.99</code>).</p></div>
+
+<div class="task"><h4>Task 4 - Summarise area 3 on R5 (an ABR through the virtual link) <span class="lvl adv">advanced</span></h4>
+<pre><code>R5(config-router)# area 3 range 192.168.36.0 255.255.254.0
+R1# show ip route ospf | include 192.168.3</code></pre>
+<pre class="out">O IA     192.168.36.0/23 [110/31] via 10.0.13.2, Ethernet0/1</pre>
+<p>This only works because R5 is now an ABR. Remove the virtual link for a moment and the summary disappears too.
+<b>Save this state</b>: the fault tickets start from here.</p></div>
+
+<div class="task"><h4>Task 5 - Cost and the reference bandwidth <span class="lvl adv">advanced</span></h4>
+<pre><code>R1# show ip ospf interface brief            ! Cost 10 on Ethernet (10 Mb/s), 1 on Loopback
+R1(config-router)# auto-cost reference-bandwidth 1000
+R1# show ip ospf interface brief            ! Cost now 100</code></pre>
+<p>IOS warns you to make the reference bandwidth the same on <b>every</b> router. Set it on R1 only and look at <code>R6# show ip route 1.1.1.1</code> versus
+<code>R1# show ip route 6.6.6.6</code>: the costs are now asymmetric. Apply it on all six routers, then check again.
+Also try <code>ip ospf cost 5</code> on one interface - a manual cost always wins over the bandwidth calculation.</p></div>
+
+<div class="task"><h4>Task 6 - Questions <span class="lvl adv">advanced</span></h4>
+<ol>
+  <li>Why is the virtual link built to the router-ID and not to an IP address?</li>
+  <li>Could area 2 be a stub area while the virtual link uses it? Why or why not?</li>
+  <li>What is the long-term fix that removes the virtual link altogether?</li>
+</ol></div>
+
+<h3>5.6 Break / fix</h3>
+{{faults:lab3}}
+
+<!-- ===================================================================== TESTING -->
+<h2 id="test">6. Testing &amp; troubleshooting</h2>
+<h3>6.1 Bottom-up method</h3>
+<ol class="steps">
+  <li><b>Layer 1/2/3</b> - <code>show ip interface brief</code>, can you ping the neighbour's interface IP?</li>
+  <li><b>Is OSPF on the interface?</b> - <code>show ip ospf interface brief</code> (correct area? passive?)</li>
+  <li><b>Neighbours</b> - <code>show ip ospf neighbor</code>. Missing neighbour → use the adjacency checklist below.</li>
+  <li><b>LSDB</b> - is the LSA there? <code>show ip ospf database ... &lt;prefix&gt;</code>. Who advertises it?</li>
+  <li><b>Routing table</b> - is the route installed? Is a better source (lower AD, longer match) winning?</li>
+  <li><b>Data plane</b> - <code>ping</code> / <code>traceroute</code> <b>with a source</b> (return path!).</li>
+</ol>
+<h3>6.2 Adjacency checklist</h3>
+<div class="grid2">
+<table>
+  <thead><tr><th>Must match</th><th>How to check</th></tr></thead>
+  <tbody>
+    <tr><td>Area ID</td><td><code>show ip ospf interface</code></td></tr>
+    <tr><td>Subnet and mask</td><td><code>show ip interface brief</code></td></tr>
+    <tr><td>Hello / dead timers</td><td><code>show ip ospf interface</code></td></tr>
+    <tr><td>Stub / NSSA flags</td><td><code>show ip ospf</code> (area type)</td></tr>
+    <tr><td>Authentication</td><td><code>show ip ospf interface</code></td></tr>
+    <tr><td>MTU (stuck in EXSTART/EXCHANGE)</td><td><code>show interface | include MTU</code></td></tr>
+    <tr><td>Compatible network types</td><td><code>show ip ospf interface</code></td></tr>
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>Must be different / OK</th><th>How to check</th></tr></thead>
+  <tbody>
+    <tr><td>Router-IDs unique</td><td><code>show ip ospf</code></td></tr>
+    <tr><td>Interface not passive</td><td><code>show ip protocols</code></td></tr>
+    <tr><td>Not blocked by an ACL (224.0.0.5 / .6, IP protocol 89)</td><td><code>show ip access-lists</code></td></tr>
+    <tr><td>At least one of the two can be DR (priority not 0 on both)</td><td><code>show ip ospf interface</code></td></tr>
+  </tbody>
+</table>
+</div>
+<h3>6.3 Debugs that tell you exactly what is wrong</h3>
+<pre><code>debug ip ospf hello          ! "Mismatched hello parameters", stub/NSSA option bit mismatch
+debug ip ospf adj            ! state machine, auth errors, MTU (EXSTART) problems
+show logging | include OSPF  ! %OSPF-4-ERRRCV: ... mismatched area ID
+undebug all</code></pre>
+<h3>6.4 Automated verification (Netmiko)</h3>
+<p><code>eve/verify_lab.py</code> logs in over the management network and checks neighbours and the expected routes for each stage:</p>
+<pre><code>python3 eve/verify_lab.py lab1_lsa_types               # base state
+python3 eve/verify_lab.py lab2_stub_areas --stage final  # after Task 3/4
+python3 eve/verify_lab.py lab3_multi_area --stage final  # after Task 4</code></pre>
+<pre class="out">[R2] neighbours FULL: 2   (1.1.1.1, 3.3.3.3)
+  PASS  172.16.4.0     expected O E2    got O E2
+  PASS  172.16.40.0    expected O E1    got O E1
+  PASS  172.16.4.0 on R5  expected ABSENT  got ABSENT
+...
+RESULT: 10/10 checks passed</pre>
+<p>Fault injection uses the same inventory:</p>
+<pre><code>python3 eve/break_fix.py lab1_lsa_types list
+python3 eve/break_fix.py lab1_lsa_types break F1-1
+python3 eve/break_fix.py lab1_lsa_types fix F1-1</code></pre>
+<p>Core of the check (Netmiko):</p>
+<pre><code>from netmiko import ConnectHandler
+
+dev = {"device_type": "cisco_ios", "host": "192.168.135.22",
+       "username": "admin", "password": "cisco123"}
+with ConnectHandler(**dev) as conn:
+    nbrs = conn.send_command("show ip ospf neighbor", use_textfsm=True)
+    full = [n for n in nbrs if n["state"].startswith("FULL")]
+    print(f"{len(full)} FULL neighbours")
+    print(conn.send_command("show ip route ospf | include 172.16"))</code></pre>
+
+<!-- ===================================================================== CHEAT -->
+<h2 id="cheat">7. Command cheat sheet</h2>
+<div class="grid2">
+<table>
+  <thead><tr><th>Verify</th><th>Command</th></tr></thead>
+  <tbody>
+    <tr><td>Process, RID, roles, areas</td><td><code>show ip ospf</code></td></tr>
+    <tr><td>Interfaces, cost, area, state</td><td><code>show ip ospf interface brief</code></td></tr>
+    <tr><td>Neighbours</td><td><code>show ip ospf neighbor [detail]</code></td></tr>
+    <tr><td>Whole LSDB</td><td><code>show ip ospf database</code></td></tr>
+    <tr><td>LSA counts per area</td><td><code>show ip ospf database database-summary</code></td></tr>
+    <tr><td>Type 1 / 2</td><td><code>show ip ospf database router | network</code></td></tr>
+    <tr><td>Type 3 / 4</td><td><code>show ip ospf database summary | asbr-summary</code></td></tr>
+    <tr><td>Type 5 / 7</td><td><code>show ip ospf database external | nssa-external</code></td></tr>
+    <tr><td>Own LSAs only</td><td><code>show ip ospf database self-originate</code></td></tr>
+    <tr><td>ABRs and ASBRs known</td><td><code>show ip ospf border-routers</code></td></tr>
+    <tr><td>Virtual links</td><td><code>show ip ospf virtual-links</code></td></tr>
+    <tr><td>OSPF routes</td><td><code>show ip route ospf</code></td></tr>
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>Configure (router ospf 1)</th><th>Command</th></tr></thead>
+  <tbody>
+    <tr><td>Enable on an interface</td><td><code>ip ospf 1 area X</code> (interface)</td></tr>
+    <tr><td>Stub / totally stubby</td><td><code>area X stub [no-summary]</code></td></tr>
+    <tr><td>NSSA / totally NSSA</td><td><code>area X nssa [no-summary]</code></td></tr>
+    <tr><td>NSSA default (Type 7)</td><td><code>area X nssa default-information-originate</code></td></tr>
+    <tr><td>Default cost into a stub</td><td><code>area X default-cost N</code></td></tr>
+    <tr><td>Inter-area summary (ABR)</td><td><code>area X range NET MASK</code></td></tr>
+    <tr><td>External summary (ASBR)</td><td><code>summary-address NET MASK</code></td></tr>
+    <tr><td>Virtual link</td><td><code>area TRANSIT virtual-link RID</code></td></tr>
+    <tr><td>Redistribute</td><td><code>redistribute connected subnets [metric-type 1]</code></td></tr>
+    <tr><td>Default route (normal area)</td><td><code>default-information originate [always]</code></td></tr>
+    <tr><td>Reference bandwidth</td><td><code>auto-cost reference-bandwidth MBPS</code></td></tr>
+    <tr><td>DR priority</td><td><code>ip ospf priority N</code> (interface)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ===================================================================== ANSWERS -->
+<h2 id="answers">8. Answer key</h2>
+<p class="note">Open only after you have your own answer. In the PDF every answer is shown.</p>
+
+<h3>Lab 1</h3>
+<details class="answer"><summary>LSDB prediction table (Task 8)</summary>
+<table>
+  <thead><tr><th>Area</th><th>Type 1</th><th>Type 2</th><th>Type 3</th><th>Type 4</th><th>Type 7</th><th>Type 5 (domain-wide)</th></tr></thead>
+  <tbody>
+    <tr><td>Area 0</td><td>3 (R1, R2, R3)</td><td>1 (shared LAN)</td><td>6</td><td>1 (4.4.4.4)</td><td>0</td><td rowspan="3">3: 172.16.4.0 and 172.16.40.0 from 4.4.4.4,<br>172.16.5.0 from 3.3.3.3 (translated).<br>Present in areas 0 and 1, <b>not</b> in area 2</td></tr>
+    <tr><td>Area 1</td><td>2 (R1, R4)</td><td>0 (p2p link)</td><td>8</td><td>1 (3.3.3.3)</td><td>0</td></tr>
+    <tr><td>Area 2 (NSSA)</td><td>2 (R3, R5)</td><td>0 (p2p link)</td><td>8</td><td>0</td><td>1 (172.16.5.0)</td></tr>
+  </tbody>
+</table>
+<p>Area 0 Type 3s: 4.4.4.4, 10.0.14.0, 192.168.4.0 (from R1) and 5.5.5.5, 10.0.35.0, 192.168.5.0 (from R3).
+Area 1 and area 2 Type 3s: the three area-0 loopbacks, 10.0.123.0/24 and 192.168.2.0/24, plus the three prefixes of the other non-backbone area.
+After Task 7 area 2 also holds a Type 7 default (0.0.0.0) from R3.</p></details>
+
+<details class="answer"><summary>Task 4 - why R4 sees area 2 prefixes from 1.1.1.1</summary>
+<p>Type 3 LSAs are <b>regenerated</b> by every ABR they cross. R3 puts area 2's prefixes into area 0. R1 then creates new Type 3s for area 1 with itself as the advertising router.
+This distance-vector behaviour between areas is why OSPF needs the backbone (loop prevention).</p></details>
+
+<details class="answer"><summary>Task 5 - why there is no Type 4 for R3 in area 0</summary>
+<p>A Type 4 tells routers <b>in another area</b> how to reach an ASBR. R3 is in area 0 itself, so area-0 routers find it from its Type 1 LSA (the E bit marks it as ASBR).
+R4 is in area 1, so area 0 needs a Type 4 for 4.4.4.4. Area 1 needs a Type 4 for 3.3.3.3 because R3 originates the translated Type 5.</p></details>
+
+<details class="answer"><summary>Task 6 - why 172.16.5.0 is advertised by 3.3.3.3</summary>
+<p>R5 is in an NSSA, so it can only create a Type 7. The NSSA ABR (R3, the translator) converts it into a Type 5 that it originates itself.
+The <b>Forward Address</b> is copied from the Type 7 (an R5 address), so other routers forward traffic towards R5 rather than "to R3".</p></details>
+
+<details class="answer"><summary>Ticket F1-1 - R5 has no OSPF routes</summary>
+<p><b>Symptom:</b> <code>show ip ospf neighbor</code> is empty on R5 and R3 has lost 5.5.5.5. <code>debug ip ospf hello</code> on R3 shows a mismatched Stub/Transit (NSSA) option bit.
+<b>Cause:</b> <code>area 2 nssa</code> was removed from R5, so the N bit in its Hellos no longer matches R3.</p>
+{{faultfix:lab1}}
+<p class="small">The fix block above covers both Lab 1 tickets: F1-1 is the first, F1-2 the second.</p></details>
+
+<details class="answer"><summary>Ticket F1-2 - everything behind R4 disappeared</summary>
+<p><b>Symptom:</b> R1-R4 adjacency down. <code>show logging</code> on R4 shows <code>%OSPF-4-ERRRCV: Received invalid packet: mismatched area ID</code>.
+<code>show ip ospf interface brief</code> on R1 shows Ethernet0/0 in area <b>0</b>. <b>Cause:</b> wrong area on R1 Eth0/0. <b>Fix:</b> <code>ip ospf 1 area 1</code> (see the fix block in the F1-1 answer).</p></details>
+
+<h3>Lab 2</h3>
+<details class="answer"><summary>Task 2 - what happens with only R2 configured as stub</summary>
+<p>The adjacency drops (state goes from FULL to gone) because the E bit in the Hellos no longer matches. <code>debug ip ospf hello</code> shows the mismatch.
+The adjacency returns as soon as R3 has <code>area 10 stub</code> too.</p></details>
+
+<details class="answer"><summary>Task 5 - why redistribution on R5 did nothing in the stub area</summary>
+<p>A router in a stub area cannot originate Type 5 LSAs (they are not allowed in stub areas), so the redistribute command has no effect.
+An NSSA allows the ASBR to send them as <b>Type 7</b>, which R4 translates to Type 5 for the rest of the domain. Using <code>no-summary</code> keeps the area's LSDB tiny.</p></details>
+
+<details class="answer"><summary>Tickets F2-1 and F2-2</summary>
+<p><b>F2-1:</b> R2-R3 adjacency is down. <code>show ip ospf</code> on R3 shows area 10 as a normal area, while R2 says stub → E-bit mismatch. Put <code>area 10 stub</code> back on R3.</p>
+<p><b>F2-2:</b> <code>no-summary</code> only matters on the <b>ABR</b>. R4 lost it, so it floods all Type 3s again. R5's <code>area 20 stub no-summary</code> is a distractor: accepted, but it does nothing on an internal router.
+Look at <code>show run | section router ospf</code> on R4, not on R5.</p>
+{{faultfix:lab2}}</details>
+
+<h3>Lab 3</h3>
+<details class="answer"><summary>Task 6 - questions</summary>
+<ol>
+  <li>The virtual link is an area-0 adjacency across the transit area. OSPF finds the far end by running SPF on the transit area's LSDB, which is keyed by <b>router-ID</b> (Type 1 LSAs). An interface IP is not a node in that graph.</li>
+  <li>No. Virtual links cannot cross stub (or NSSA) areas. The transit area must carry full routing information, and IOS refuses the configuration.</li>
+  <li>Redesign: connect area 3 directly to area 0 (for example, a link from R6 or R5 into the backbone), or merge area 3 into area 2. Virtual links are a temporary fix.</li>
+</ol></details>
+
+<details class="answer"><summary>Ticket F3-1 - virtual link down</summary>
+<p><code>show ip ospf virtual-links</code> on R3 shows <code>Virtual Link OSPF_VL0 to router 10.0.35.2 is down</code>. A virtual link must point to the <b>router-ID</b> (5.5.5.5) of the far ABR, not to an interface IP.</p></details>
+
+<details class="answer"><summary>Ticket F3-2 - summary not covering everything</summary>
+<p>R1 shows <code>192.168.16.0/23</code> plus <code>192.168.18.0/24</code> and <code>192.168.19.0/24</code>. The <code>area 1 range</code> mask is /23 (255.255.254.0) instead of /22 (255.255.252.0).
+Always check the summary with binary: 16 = 000100<b>00</b>, 19 = 000100<b>11</b> → the first 6 bits of the third octet are shared → /16+6 = <b>/22</b>.</p>
+{{faultfix:lab3}}</details>
+
+<p class="small" style="margin-top:40px">Generated from <code>tools/labdata.py</code> by <code>tools/render.py</code>. Change the lab data there and re-render to keep configs, topology files and this guide in sync.</p>
+</main>
+</div>
+<script>
+  document.querySelectorAll("button.copy").forEach(b => b.addEventListener("click", () => {
+    const t = b.parentElement.querySelector("pre").innerText;
+    navigator.clipboard.writeText(t).then(() => { b.textContent = "Copied"; setTimeout(() => b.textContent = "Copy", 1200); });
+  }));
+  window.addEventListener("beforeprint", () => document.querySelectorAll("details").forEach(d => d.open = true));
+</script>
+</body>
+</html>
